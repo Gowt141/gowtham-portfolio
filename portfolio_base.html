@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Gowtham R — AI/ML Engineer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0A0C10; --surface: #111318; --border: #1E2230;
+    --accent: #6EE7B7; --accent2: #818CF8;
+    --text: #E2E8F0; --muted: #64748B; --white: #F8FAFC;
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-display); line-height: 1.65; overflow-x: hidden; }
+
+  /* ── Edit Toolbar ── */
+  #edit-toolbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    background: #1a1f2e; border-bottom: 2px solid var(--accent);
+    padding: 0.6rem 1.5rem;
+    display: flex; align-items: center; gap: 1rem;
+    transform: translateY(-100%); transition: transform 0.3s;
+  }
+  #edit-toolbar.visible { transform: translateY(0); }
+  .toolbar-label { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); letter-spacing: 0.1em; flex: 1; }
+  .toolbar-hint { font-size: 0.72rem; color: var(--muted); }
+  .toolbar-save { background: var(--accent); color: #0A0C10; border: none; border-radius: 6px; padding: 0.4rem 1.2rem; font-size: 0.8rem; font-weight: 700; cursor: pointer; font-family: var(--font-display); letter-spacing: 0.05em; }
+  .toolbar-exit { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 1rem; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: var(--font-display); transition: color 0.2s, border-color 0.2s; }
+  .toolbar-exit:hover { color: #f87171; border-color: #f87171; }
+  body.edit-mode nav { top: 44px; }
+
+  /* ── FAB ── */
+  #admin-fab {
+    position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 300;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 999px; padding: 0.65rem 1.3rem; font-size: 0.8rem; font-weight: 700;
+    cursor: pointer; font-family: var(--font-mono); display: flex; align-items: center; gap: 0.5rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3); transition: all 0.2s; letter-spacing: 0.06em;
+  }
+  #admin-fab:hover, #admin-fab.active { background: var(--accent); color: #0A0C10; border-color: var(--accent); }
+
+  /* ── Contenteditable ── */
+  [contenteditable="true"] { outline: none; border-radius: 4px; transition: background 0.15s, box-shadow 0.15s; }
+  body.edit-mode [contenteditable="true"] { background: rgba(110,231,183,0.06); box-shadow: 0 0 0 1px rgba(110,231,183,0.3); cursor: text; }
+  body.edit-mode [contenteditable="true"]:hover { background: rgba(110,231,183,0.1); box-shadow: 0 0 0 1px var(--accent); }
+  body.edit-mode [contenteditable="true"]:focus { background: rgba(110,231,183,0.12); box-shadow: 0 0 0 2px var(--accent); }
+
+  /* ── Link Edit ── */
+  .link-edit-wrap { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; }
+  .link-edit-btn { display: none; background: var(--accent2); color: #fff; border: none; border-radius: 4px; padding: 0.15rem 0.5rem; font-size: 0.65rem; font-weight: 700; cursor: pointer; font-family: var(--font-mono); white-space: nowrap; letter-spacing: 0.05em; align-items: center; gap: 0.3rem; }
+  body.edit-mode .link-edit-btn { display: inline-flex; }
+  .link-input-row { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 500; background: #1a1f2e; border: 1px solid var(--accent); border-radius: 8px; padding: 0.75rem; box-shadow: 0 8px 24px rgba(0,0,0,0.5); min-width: 300px; }
+  .link-input-row.open { display: flex; gap: 0.5rem; align-items: center; }
+  .link-input-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-family: var(--font-mono); font-size: 0.75rem; padding: 0.4rem 0.7rem; outline: none; transition: border-color 0.2s; }
+  .link-input-row input:focus { border-color: var(--accent); }
+  .link-save-btn { background: var(--accent); color: #0A0C10; border: none; border-radius: 5px; padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .project-live-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; font-weight: 600; color: var(--accent); text-decoration: none; opacity: 1; transition: opacity 0.2s; }
+  .project-live-link.empty { color: var(--muted); font-style: italic; }
+  .project-live-link:hover { opacity: 0.8; }
+
+  /* ── Nav ── */
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 1rem 2.5rem; background: rgba(10,12,16,0.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); transition: top 0.3s; }
+  .nav-logo { font-family: var(--font-mono); font-size: 0.9rem; color: var(--accent); letter-spacing: 0.05em; }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.85rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--accent); }
+
+  /* ── Hero ── */
+  #hero { min-height: 100vh; display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 8rem 5rem 4rem; position: relative; overflow: hidden; max-width: 100%; margin: 0; gap: 4rem; }
+  .hero-content { flex: 1; min-width: 0; position: relative; z-index: 2; }
+  .hero-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(110,231,183,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(110,231,183,0.04) 1px, transparent 1px); background-size: 60px 60px; mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 40%, transparent 100%); }
+  .hero-eyebrow { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.8rem; }
+  .hero-eyebrow::before { content: ''; display: block; width: 32px; height: 1px; background: var(--accent); }
+  h1 { font-size: clamp(2.8rem, 7vw, 6rem); font-weight: 700; line-height: 1.0; letter-spacing: -0.03em; color: var(--white); margin-bottom: 1.5rem; }
+  h1 span { color: var(--accent); }
+  .hero-roles { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 2rem; }
+  .role-tag { font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.85rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; transition: all 0.2s; }
+  .role-tag:hover { border-color: var(--accent); color: var(--accent); }
+  .hero-desc { max-width: 540px; color: var(--muted); font-size: 1rem; margin-bottom: 2.5rem; line-height: 1.8; }
+  .hero-cta { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .btn-primary { background: var(--accent); color: #0A0C10; font-weight: 700; font-size: 0.88rem; padding: 0.85rem 2rem; border-radius: 8px; text-decoration: none; letter-spacing: 0.04em; text-transform: uppercase; transition: transform 0.15s, box-shadow 0.15s; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(110,231,183,0.3); }
+  .btn-outline { border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 0.88rem; padding: 0.85rem 2rem; border-radius: 8px; text-decoration: none; letter-spacing: 0.04em; text-transform: uppercase; transition: border-color 0.2s, color 0.2s; }
+  .btn-outline:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── Profile Photo ── */
+  .hero-photo-col { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; position: relative; z-index: 2; }
+  .hero-photo-wrap { width: 230px; height: 230px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 8px rgba(110,231,183,0.08), 0 12px 48px rgba(110,231,183,0.15); overflow: hidden; background: var(--surface); display: flex; align-items: center; justify-content: center; position: relative; transition: box-shadow 0.3s; }
+  .hero-photo-wrap img#profile-photo { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .hero-photo-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; color: var(--muted); font-size: 0.72rem; font-family: var(--font-mono); text-align: center; padding: 1rem; }
+  .hero-photo-placeholder .ph-icon { font-size: 3.5rem; opacity: 0.2; line-height: 1; }
+  .hero-photo-overlay { display: none; position: absolute; inset: 0; background: rgba(10,12,16,0.75); border-radius: 50%; align-items: center; justify-content: center; flex-direction: column; gap: 0.3rem; }
+  .hero-photo-overlay .ov-icon { font-size: 1.5rem; }
+  .hero-photo-overlay small { font-family: var(--font-mono); font-size: 0.63rem; color: var(--accent); letter-spacing: 0.08em; }
+  body.edit-mode .hero-photo-wrap { cursor: pointer; }
+  body.edit-mode .hero-photo-wrap:hover { box-shadow: 0 0 0 8px rgba(110,231,183,0.18), 0 12px 48px rgba(110,231,183,0.25); }
+  body.edit-mode .hero-photo-wrap:hover .hero-photo-overlay { display: flex; }
+  /* photo action buttons */
+  .photo-actions { display: none; flex-direction: column; align-items: stretch; gap: 0.45rem; width: 230px; }
+  body.edit-mode .photo-actions { display: flex; }
+  .photo-btn { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; border-radius: 8px; padding: 0.4rem 0.9rem; cursor: pointer; letter-spacing: 0.04em; transition: all 0.2s; text-align: center; }
+  .photo-btn-upload { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+  .photo-btn-upload:hover { background: var(--accent); color: #0A0C10; }
+  .photo-btn-url { background: transparent; border: 1px solid var(--accent2); color: var(--accent2); }
+  .photo-btn-url:hover { background: var(--accent2); color: #fff; }
+  .photo-btn-remove { background: transparent; border: 1px solid rgba(248,113,113,0.5); color: #f87171; display: none; }
+  .photo-btn-remove.visible { display: block; }
+  .photo-btn-remove:hover { background: #f87171; color: #0A0C10; }
+  /* URL input row */
+  .photo-url-row { display: none; flex-direction: column; gap: 0.4rem; width: 230px; }
+  .photo-url-row.open { display: flex; }
+  .photo-url-row input { background: var(--bg); border: 1px solid var(--accent2); border-radius: 6px; color: var(--text); font-family: var(--font-mono); font-size: 0.72rem; padding: 0.45rem 0.7rem; outline: none; }
+  .photo-url-row input:focus { border-color: var(--accent); }
+  .photo-url-save { background: var(--accent); color: #0A0C10; border: none; border-radius: 6px; padding: 0.38rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: var(--font-mono); }
+
+  /* ── Stats ── */
+  .stat-bar { display: flex; gap: 2.5rem; flex-wrap: wrap; margin-top: 3rem; padding-top: 3rem; border-top: 1px solid var(--border); align-items: flex-start; }
+  .stat { display: flex; flex-direction: column; }
+  .stat-num { font-size: 2.2rem; font-weight: 700; color: var(--white); letter-spacing: -0.03em; }
+  .stat-num span { color: var(--accent); }
+  .stat-label { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.05em; }
+
+  /* ── Sections ── */
+  section { padding: 5rem 2.5rem; max-width: 1100px; margin: 0 auto; }
+  .section-label { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 0.6rem; }
+  h2 { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 700; color: var(--white); letter-spacing: -0.02em; margin-bottom: 3rem; }
+
+  /* ── Skills ── */
+  .skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+  .skill-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; transition: border-color 0.2s, transform 0.2s; }
+  .skill-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .skill-card-title { font-size: 0.72rem; font-weight: 700; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
+  .skill-card-title span { font-size: 1rem; }
+  .skill-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .skill-tag { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.25rem 0.6rem; background: rgba(110,231,183,0.07); border-radius: 4px; color: var(--text); }
+
+  /* ── Projects ── */
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem; }
+  .project-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; position: relative; overflow: visible; transition: border-color 0.25s, transform 0.25s; }
+  .project-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); opacity: 0; transition: opacity 0.25s; border-radius: 16px 16px 0 0; }
+  .project-card:hover { transform: translateY(-4px); }
+  .project-card:hover::before { opacity: 1; }
+  .project-badge { display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 0.2rem 0.65rem; border-radius: 999px; background: rgba(129,140,248,0.15); color: var(--accent2); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1rem; }
+  .project-title { font-size: 1.15rem; font-weight: 700; color: var(--white); margin-bottom: 0.75rem; }
+  .project-desc { font-size: 0.88rem; color: var(--muted); line-height: 1.7; margin-bottom: 1.2rem; }
+  .project-stack { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .stack-tag { font-family: var(--font-mono); font-size: 0.7rem; padding: 0.2rem 0.55rem; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
+  .project-links { display: flex; gap: 0.8rem; margin-top: 1.2rem; flex-wrap: wrap; align-items: center; }
+
+  /* ── Timeline ── */
+  .timeline { display: flex; flex-direction: column; }
+  .timeline-item { display: grid; grid-template-columns: 160px 1fr; gap: 0 2rem; padding-bottom: 2.5rem; position: relative; }
+  .timeline-item::after { content: ''; position: absolute; left: 160px; top: 0.6rem; bottom: 0; width: 1px; background: var(--border); }
+  .timeline-item:last-child::after { display: none; }
+  .timeline-dot { position: absolute; left: 157px; top: 0.55rem; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); z-index: 1; }
+  .timeline-date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); padding-top: 0.4rem; text-align: right; padding-right: 1.5rem; }
+  .timeline-role { font-size: 1rem; font-weight: 700; color: var(--white); margin-bottom: 0.2rem; }
+  .timeline-company { font-size: 0.8rem; color: var(--accent2); font-weight: 600; margin-bottom: 0.6rem; letter-spacing: 0.04em; }
+  .timeline-desc { font-size: 0.87rem; color: var(--muted); }
+
+  /* ── Education ── */
+  .edu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+  .edu-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem 1.8rem; }
+  .edu-degree { font-size: 1rem; font-weight: 700; color: var(--white); margin-bottom: 0.3rem; }
+  .edu-school { font-size: 0.85rem; color: var(--accent2); font-weight: 600; margin-bottom: 0.4rem; }
+  .edu-meta { font-size: 0.8rem; color: var(--muted); font-family: var(--font-mono); }
+
+  /* ── Contact ── */
+  #contact { text-align: center; padding: 5rem 2.5rem 7rem; max-width: 1100px; margin: 0 auto; }
+  #contact h2 { margin-bottom: 1rem; }
+  .contact-sub { color: var(--muted); margin-bottom: 2.5rem; max-width: 480px; margin-left: auto; margin-right: auto; }
+  .contact-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; }
+  .contact-link { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 600; padding: 0.8rem 1.6rem; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; transition: border-color 0.2s, color 0.2s, background 0.2s; }
+  .contact-link:hover { border-color: var(--accent); color: var(--accent); background: rgba(110,231,183,0.05); }
+  footer { text-align: center; padding: 2rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.8rem; font-family: var(--font-mono); }
+
+  /* ── Login Modal ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(10,12,16,0.93); backdrop-filter: blur(10px); align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 2.5rem 2rem; width: 100%; max-width: 370px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); margin: 1rem; }
+  .modal-title { font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1.8rem; text-align: center; }
+  .modal-field { margin-bottom: 1.1rem; }
+  .modal-label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.4rem; font-family: var(--font-mono); }
+  .modal-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--font-mono); font-size: 0.83rem; padding: 0.7rem 0.9rem; outline: none; transition: border-color 0.2s; }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-error { display: none; font-size: 0.75rem; color: #f87171; margin-bottom: 1rem; text-align: center; font-family: var(--font-mono); padding: 0.5rem; background: rgba(248,113,113,0.08); border-radius: 6px; }
+  .modal-error.show { display: block; }
+  .modal-btn { width: 100%; border: none; border-radius: 8px; padding: 0.8rem; font-size: 0.87rem; font-weight: 700; cursor: pointer; font-family: var(--font-display); letter-spacing: 0.04em; margin-bottom: 0.6rem; transition: all 0.2s; }
+  .modal-btn-primary { background: var(--accent); color: #0A0C10; }
+  .modal-btn-primary:hover { box-shadow: 0 4px 16px rgba(110,231,183,0.3); }
+  .modal-btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .modal-btn-secondary:hover { color: #f87171; border-color: #f87171; }
+
+  /* ── Save indicator ── */
+  #save-toast { position: fixed; bottom: 5rem; right: 1.5rem; z-index: 400; background: var(--surface); border: 1px solid var(--accent); color: var(--accent); font-family: var(--font-mono); font-size: 0.75rem; padding: 0.6rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 20px rgba(110,231,183,0.2); opacity: 0; transform: translateY(8px); transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+  #save-toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) { #hero { padding: 8rem 2.5rem 4rem; gap: 2.5rem; } .hero-photo-wrap { width: 180px; height: 180px; } .photo-actions, .photo-url-row { width: 180px; } }
+  @media (max-width: 700px) {
+    nav { padding: 1rem 1.2rem; } .nav-links { display: none; }
+    section { padding: 3.5rem 1.2rem; } #contact { padding: 3.5rem 1.2rem 5rem; }
+    #hero { flex-direction: column-reverse; align-items: center; padding: 7rem 1.5rem 3rem; gap: 2rem; }
+    .hero-photo-wrap { width: 150px; height: 150px; } .photo-actions, .photo-url-row { width: 150px; }
+    h1 { font-size: clamp(2.4rem, 10vw, 3.5rem); }
+    .stat-num { font-size: 1.8rem; } .stat-bar { gap: 1.5rem; }
+    .timeline-item { grid-template-columns: 1fr; } .timeline-item::after { left: 0; }
+    .timeline-dot { left: -3px; } .timeline-date { text-align: left; padding: 0 0 0.4rem 0; }
+    .edu-grid { grid-template-columns: 1fr; }
+    .link-input-row { min-width: 240px; }
+    .toolbar-hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- Edit Toolbar -->
+<div id="edit-toolbar">
+  <span class="toolbar-label">✏️ EDIT MODE — Click any text to edit</span>
+  <span class="toolbar-hint">Auto-saves to browser · Download to keep permanently</span>
+  <button class="toolbar-save" onclick="downloadPortfolio()">⬇ Download HTML</button>
+  <button class="toolbar-exit" onclick="exitEditMode()">✕ Exit Edit</button>
+</div>
+
+<!-- Admin FAB -->
+<button id="admin-fab" onclick="openLogin()">🔐 Admin</button>
+
+<!-- Login Modal -->
+<div class="modal-overlay" id="login-modal">
+  <div class="modal-box">
+    <div class="modal-title">🔐 Admin Login</div>
+    <div class="modal-field">
+      <label class="modal-label">Email</label>
+      <input class="modal-input" id="login-email" type="email" placeholder="admin@email.com" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Password</label>
+      <input class="modal-input" id="login-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <div class="modal-error" id="login-error">❌ Invalid email or password</div>
+    <button class="modal-btn modal-btn-primary" onclick="doLogin()">Login</button>
+    <button class="modal-btn modal-btn-secondary" onclick="closeLogin()">Cancel</button>
+  </div>
+</div>
+
+<!-- Save Toast -->
+<div id="save-toast">✓ Saved to browser</div>
+
+<!-- Hidden file input -->
+<input type="file" id="photo-file-input" accept="image/*" style="display:none" onchange="handlePhotoUpload(event)" />
+
+<nav>
+  <div class="nav-logo">GR.dev</div>
+  <ul class="nav-links">
+    <li><a href="#skills">Skills</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#experience">Experience</a></li>
+    <li><a href="#education">Education</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-grid"></div>
+
+  <!-- Left: Content -->
+  <div class="hero-content">
+    <div class="hero-eyebrow" contenteditable="false">Available for hire · Open to relocation</div>
+    <h1 contenteditable="false">Gowtham<br/><span>R.</span></h1>
+    <div class="hero-roles">
+      <span class="role-tag" contenteditable="false">AI / ML Engineer</span>
+      <span class="role-tag" contenteditable="false">Gen AI Developer</span>
+      <span class="role-tag" contenteditable="false">Full-Stack Developer</span>
+      <span class="role-tag" contenteditable="false">Data Scientist</span>
+    </div>
+    <p class="hero-desc" contenteditable="false">CS Engineering graduate (2026) building production-grade AI systems — from real-time deepfake detection to LLM-powered interview platforms — using Python, TensorFlow, Claude API, and React.</p>
+    <div class="hero-cta">
+      <a href="mailto:gowthamsakthi927@gmail.com" class="btn-primary">Hire Me</a>
+      <a href="#projects" class="btn-outline">View Projects</a>
+    </div>
+    <div class="stat-bar">
+      <div class="stat"><span class="stat-num" contenteditable="false">4<span>+</span></span><span class="stat-label" contenteditable="false">Production Projects</span></div>
+      <div class="stat"><span class="stat-num" contenteditable="false">3<span>+</span></span><span class="stat-label" contenteditable="false">Internships</span></div>
+      <div class="stat"><span class="stat-num" contenteditable="false">95<span>%</span></span><span class="stat-label" contenteditable="false">CNN Model Accuracy</span></div>
+      <div class="stat"><span class="stat-num" contenteditable="false">7.7<span>/10</span></span><span class="stat-label" contenteditable="false">CGPA</span></div>
+    </div>
+  </div>
+
+  <!-- Right: Profile Photo -->
+  <div class="hero-photo-col">
+    <div class="hero-photo-wrap" id="photo-wrap" onclick="onPhotoClick()">
+      <div class="hero-photo-placeholder" id="photo-placeholder">
+        <div class="ph-icon">👤</div>
+        <p>No Photo</p>
+      </div>
+      <img id="profile-photo" src="" alt="Gowtham R" />
+      <div class="hero-photo-overlay">
+        <span class="ov-icon">📷</span>
+        <small>Change Photo</small>
+      </div>
+    </div>
+    <!-- Action buttons (visible in edit mode only) -->
+    <div class="photo-actions">
+      <button class="photo-btn photo-btn-upload" onclick="document.getElementById('photo-file-input').click()">⬆ Upload Photo</button>
+      <button class="photo-btn photo-btn-url" onclick="toggleUrlRow()">🔗 Paste URL</button>
+      <button class="photo-btn photo-btn-remove" id="photo-remove-btn" onclick="removePhoto()">✕ Remove Photo</button>
+    </div>
+    <div class="photo-url-row" id="photo-url-row">
+      <input type="url" id="photo-url-input" placeholder="https://example.com/photo.jpg" onkeydown="if(event.key==='Enter')applyPhotoUrl();if(event.key==='Escape')toggleUrlRow()" />
+      <button class="photo-url-save" onclick="applyPhotoUrl()">Apply</button>
+    </div>
+  </div>
+</section>
+
+<!-- SKILLS -->
+<section id="skills">
+  <div class="section-label">// What I work with</div>
+  <h2>Core Skills</h2>
+  <div class="skills-grid">
+    <div class="skill-card"><div class="skill-card-title"><span>🧠</span> AI / ML</div><div class="skill-tags"><span class="skill-tag">TensorFlow</span><span class="skill-tag">Scikit-learn</span><span class="skill-tag">CNN</span><span class="skill-tag">Deep Learning</span><span class="skill-tag">Transfer Learning</span><span class="skill-tag">Neural Networks</span><span class="skill-tag">Model Optimisation</span></div></div>
+    <div class="skill-card"><div class="skill-card-title"><span>✨</span> Generative AI</div><div class="skill-tags"><span class="skill-tag">Claude API</span><span class="skill-tag">LLM Integration</span><span class="skill-tag">Prompt Engineering</span><span class="skill-tag">RAG</span><span class="skill-tag">AI Chatbots</span><span class="skill-tag">Context Management</span></div></div>
+    <div class="skill-card"><div class="skill-card-title"><span>👁️</span> Computer Vision</div><div class="skill-tags"><span class="skill-tag">OpenCV</span><span class="skill-tag">YOLO</span><span class="skill-tag">Face Detection</span><span class="skill-tag">Gaze Tracking</span><span class="skill-tag">Real-Time Inference</span><span class="skill-tag">Data Augmentation</span></div></div>
+    <div class="skill-card"><div class="skill-card-title"><span>📊</span> Data Science</div><div class="skill-tags"><span class="skill-tag">Pandas</span><span class="skill-tag">NumPy</span><span class="skill-tag">Matplotlib</span><span class="skill-tag">Seaborn</span><span class="skill-tag">EDA</span><span class="skill-tag">Feature Engineering</span><span class="skill-tag">ROC-AUC</span></div></div>
+    <div class="skill-card"><div class="skill-card-title"><span>⚙️</span> Backend &amp; APIs</div><div class="skill-tags"><span class="skill-tag">Python</span><span class="skill-tag">Node.js</span><span class="skill-tag">Flask</span><span class="skill-tag">FastAPI</span><span class="skill-tag">Laravel</span><span class="skill-tag">Express.js</span><span class="skill-tag">REST API</span><span class="skill-tag">MySQL</span><span class="skill-tag">MongoDB</span></div></div>
+    <div class="skill-card"><div class="skill-card-title"><span>🎨</span> Frontend</div><div class="skill-tags"><span class="skill-tag">React.js</span><span class="skill-tag">Vue.js</span><span class="skill-tag">JavaScript ES6+</span><span class="skill-tag">HTML5</span><span class="skill-tag">CSS3</span><span class="skill-tag">Git</span><span class="skill-tag">Postman</span></div></div>
+  </div>
+</section>
+
+<!-- PROJECTS -->
+<section id="projects">
+  <div class="section-label">// What I've built</div>
+  <h2>Key Projects</h2>
+  <div class="projects-grid">
+
+    <div class="project-card">
+      <div class="project-badge" contenteditable="false">Client Project</div>
+      <div class="project-title" contenteditable="false">Chit Fund Management App</div>
+      <p class="project-desc" contenteditable="false">Full-featured chit fund platform with admin panel, client portal, member management, contribution scheduling, payment tracking, auction management, and automated reports.</p>
+      <div class="project-stack"><span class="stack-tag">React</span><span class="stack-tag">Node.js</span><span class="stack-tag">MongoDB</span></div>
+      <div class="project-links">
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p1-live" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">🌐 Live Demo</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p1-live')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p1-live"><input type="url" placeholder="https://your-live-link.com" /><button class="link-save-btn" onclick="saveLink('p1-live')">Save</button></div>
+        </div>
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p1-gh" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">⌥ GitHub</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p1-gh')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p1-gh"><input type="url" placeholder="https://github.com/..." /><button class="link-save-btn" onclick="saveLink('p1-gh')">Save</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="project-card">
+      <div class="project-badge" contenteditable="false">Gen AI</div>
+      <div class="project-title" contenteditable="false">Sakthi Software — AI Interview Platform</div>
+      <p class="project-desc" contenteditable="false">Full-stack mock interview platform with Claude API for role-specific question generation, per-question scoring, live camera face/gaze detection, tab-switch monitoring, and AI interviewer voice via browser TTS.</p>
+      <div class="project-stack"><span class="stack-tag">Claude API</span><span class="stack-tag">OpenCV</span><span class="stack-tag">React</span><span class="stack-tag">Flask</span></div>
+      <div class="project-links">
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p2-live" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">🌐 Live Demo</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p2-live')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p2-live"><input type="url" placeholder="https://your-live-link.com" /><button class="link-save-btn" onclick="saveLink('p2-live')">Save</button></div>
+        </div>
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p2-gh" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">⌥ GitHub</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p2-gh')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p2-gh"><input type="url" placeholder="https://github.com/..." /><button class="link-save-btn" onclick="saveLink('p2-gh')">Save</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="project-card">
+      <div class="project-badge" contenteditable="false">Productivity Tool</div>
+      <div class="project-title" contenteditable="false">PDFPro — Local PDF Toolkit</div>
+      <p class="project-desc" contenteditable="false">Offline-first PDF app supporting merge, split, compress, OCR, and encrypt/decrypt — with an admin panel and a Windows one-click launcher. Zero cloud dependency.</p>
+      <div class="project-stack"><span class="stack-tag">FastAPI</span><span class="stack-tag">PyMuPDF</span><span class="stack-tag">HTML5</span><span class="stack-tag">JavaScript</span></div>
+      <div class="project-links">
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p3-live" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">🌐 Live Demo</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p3-live')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p3-live"><input type="url" placeholder="https://your-live-link.com" /><button class="link-save-btn" onclick="saveLink('p3-live')">Save</button></div>
+        </div>
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p3-gh" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">⌥ GitHub</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p3-gh')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p3-gh"><input type="url" placeholder="https://github.com/..." /><button class="link-save-btn" onclick="saveLink('p3-gh')">Save</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="project-card">
+      <div class="project-badge" contenteditable="false">AI Security</div>
+      <div class="project-title" contenteditable="false">AI Security Suite — Deepfake Detection</div>
+      <p class="project-desc" contenteditable="false">Binary CNN classifier for real-time deepfake and face-spoof detection achieving &gt;95% accuracy with sub-100 ms inference latency. AUC-ROC of 0.97 on MRI brain-tumour classification.</p>
+      <div class="project-stack"><span class="stack-tag">TensorFlow</span><span class="stack-tag">OpenCV</span><span class="stack-tag">CNN</span><span class="stack-tag">Python</span></div>
+      <div class="project-links">
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p4-live" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">🌐 Live Demo</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p4-live')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p4-live"><input type="url" placeholder="https://your-live-link.com" /><button class="link-save-btn" onclick="saveLink('p4-live')">Save</button></div>
+        </div>
+        <div class="link-edit-wrap">
+          <a class="project-live-link empty" id="link-p4-gh" href="#" target="_blank" rel="noopener" onclick="return handleLinkClick(this)">⌥ GitHub</a>
+          <button class="link-edit-btn" onclick="toggleLinkInput('p4-gh')">✏ Set Link</button>
+          <div class="link-input-row" id="input-p4-gh"><input type="url" placeholder="https://github.com/..." /><button class="link-save-btn" onclick="saveLink('p4-gh')">Save</button></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- EXPERIENCE -->
+<section id="experience">
+  <div class="section-label">// Where I've worked</div>
+  <h2>Experience</h2>
+  <div class="timeline">
+    <div class="timeline-item">
+      <div class="timeline-date" contenteditable="false">Aug 2025</div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-role" contenteditable="false">Machine Learning Intern</div>
+        <div class="timeline-company" contenteditable="false">VCODEZ</div>
+        <div class="timeline-desc" contenteditable="false">Designed end-to-end ML pipelines covering data ingestion, preprocessing, feature extraction, model training, and evaluation. Built computer vision image-classification systems with hyperparameter tuning and cross-validation.</div>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-date" contenteditable="false">2025</div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-role" contenteditable="false">Data Science Intern</div>
+        <div class="timeline-company" contenteditable="false">Artificial Tech</div>
+        <div class="timeline-desc" contenteditable="false">Performed EDA on real-world datasets, identified key predictive features, and trained supervised learning models. Visualised results with Matplotlib and Seaborn for stakeholder reporting.</div>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-date" contenteditable="false">Apr 2024</div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-role" contenteditable="false">Web Development Intern</div>
+        <div class="timeline-company" contenteditable="false">AK Infopark</div>
+        <div class="timeline-desc" contenteditable="false">Built responsive, accessible UI components with HTML, CSS, and JavaScript. Integrated REST APIs and improved front-end performance.</div>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-date" contenteditable="false">2024 – 2025</div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-role" contenteditable="false">AI &amp; ML Training</div>
+        <div class="timeline-company" contenteditable="false">Besant Technologies &amp; Bharat Sevak Samaj (BSS)</div>
+        <div class="timeline-desc" contenteditable="false">Completed government-recognised Diploma in Software Engineering (BSS) and hands-on AIML training covering supervised/unsupervised learning, data preprocessing, and model evaluation.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EDUCATION -->
+<section id="education">
+  <div class="section-label">// Academic background</div>
+  <h2>Education</h2>
+  <div class="edu-grid">
+    <div class="edu-card">
+      <div class="edu-degree" contenteditable="false">B.E. Computer Science Engineering</div>
+      <div class="edu-school" contenteditable="false">Jayamatha Engineering College / Anna University</div>
+      <div class="edu-meta" contenteditable="false">2022 – 2026 · CGPA: 7.7 / 10</div>
+    </div>
+    <div class="edu-card">
+      <div class="edu-degree" contenteditable="false">Diploma in Software Engineering</div>
+      <div class="edu-school" contenteditable="false">Bharat Sevak Samaj (BSS) — Government Recognised</div>
+      <div class="edu-meta" contenteditable="false">2024 – 2025</div>
+    </div>
+    <div class="edu-card" style="grid-column: 1 / -1;">
+      <div class="edu-degree" contenteditable="false">HSC &amp; SSLC</div>
+      <div class="edu-school" contenteditable="false">Holy Redeemers Hr. Sec. School</div>
+      <div class="edu-meta" contenteditable="false">2019 – 2022</div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="section-label">// Let's connect</div>
+  <h2>Get in Touch</h2>
+  <p class="contact-sub" contenteditable="false">Open to full-time roles, internships, and freelance projects. Open to relocation across India.</p>
+  <div class="contact-links">
+    <a class="contact-link" href="mailto:gowthamsakthi927@gmail.com">📧 gowthamsakthi927@gmail.com</a>
+    <a class="contact-link" href="tel:+919384367956">📞 +91 93843 67956</a>
+    <a class="contact-link" href="https://linkedin.com/in/gowthamsa" target="_blank" rel="noopener">💼 linkedin.com/in/gowthamsa</a>
+    <a class="contact-link" href="https://github.com/Gowt141" target="_blank" rel="noopener">⌥ github.com/Gowt141</a>
+  </div>
+</section>
+
+<footer>Built with care · Gowtham R · 2026</footer>
+
+<script>
+// ══════════════════════════════════════════
+//  ADMIN CREDENTIALS — change these!
+// ══════════════════════════════════════════
+const ADMIN_EMAIL    = 'gowtham@admin.com';
+const ADMIN_PASSWORD = 'gowtham2026';
+const LS_KEY         = 'gowtham_portfolio_data';
+
+let editMode = false;
+let isLoggedIn = false;
+
+// ── Login ──────────────────────────────────
+function openLogin() {
+  if (isLoggedIn) {
+    enterEditMode();
+    return;
+  }
+  document.getElementById('login-modal').classList.add('open');
+  setTimeout(() => document.getElementById('login-email').focus(), 100);
+}
+function closeLogin() {
+  document.getElementById('login-modal').classList.remove('open');
+  document.getElementById('login-error').classList.remove('show');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+}
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (email === ADMIN_EMAIL && pass === ADMIN_PASSWORD) {
+    isLoggedIn = true;
+    closeLogin();
+    enterEditMode();
+  } else {
+    document.getElementById('login-error').classList.add('show');
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-pass').focus();
+  }
+}
+
+// ── Edit Mode ──────────────────────────────
+function enterEditMode() {
+  editMode = true;
+  document.body.classList.add('edit-mode');
+  document.getElementById('edit-toolbar').classList.add('visible');
+  document.getElementById('admin-fab').classList.add('active');
+  document.getElementById('admin-fab').textContent = '✕ Exit Edit';
+  document.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('contenteditable', 'true'));
+  // auto-save on every input change
+  document.querySelectorAll('[contenteditable]').forEach(el => {
+    el.addEventListener('input', debouncedSave);
+  });
+}
+function exitEditMode() {
+  editMode = false;
+  document.body.classList.remove('edit-mode');
+  document.getElementById('edit-toolbar').classList.remove('visible');
+  document.getElementById('admin-fab').classList.remove('active');
+  document.getElementById('admin-fab').textContent = '🔐 Admin';
+  document.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('contenteditable', 'false'));
+  document.querySelectorAll('.link-input-row').forEach(r => r.classList.remove('open'));
+  document.getElementById('photo-url-row').classList.remove('open');
+  saveToLocalStorage();
+}
+
+// ── localStorage Save / Load ───────────────
+let saveTimer = null;
+function debouncedSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveToLocalStorage, 800);
+}
+
+function saveToLocalStorage() {
+  try {
+    const data = {};
+    // collect all contenteditable content
+    document.querySelectorAll('[contenteditable]').forEach((el, i) => {
+      const key = el.id || el.className.split(' ')[0] + '_' + i;
+      data['ce_' + i] = { html: el.innerHTML, id: el.id, cls: el.className };
+    });
+    // collect link hrefs
+    document.querySelectorAll('.project-live-link').forEach(a => {
+      if (a.id) data['link_' + a.id] = { href: a.getAttribute('href'), empty: a.classList.contains('empty') };
+    });
+    // collect photo
+    const img = document.getElementById('profile-photo');
+    if (img && img.style.display !== 'none' && img.src) {
+      data['profile_photo'] = img.src;
+    } else {
+      data['profile_photo'] = '';
+    }
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+    showToast('✓ Saved to browser');
+  } catch(e) {
+    showToast('⚠ Save failed (photo too large?)');
+  }
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+
+    // restore contenteditable
+    const ces = document.querySelectorAll('[contenteditable]');
+    ces.forEach((el, i) => {
+      const entry = data['ce_' + i];
+      if (entry) el.innerHTML = entry.html;
+    });
+
+    // restore links
+    document.querySelectorAll('.project-live-link').forEach(a => {
+      if (!a.id) return;
+      const entry = data['link_' + a.id];
+      if (entry && entry.href && entry.href !== '#') {
+        a.setAttribute('href', entry.href);
+        if (!entry.empty) a.classList.remove('empty');
+      }
+    });
+
+    // restore photo
+    if (data['profile_photo']) {
+      setPhoto(data['profile_photo']);
+    }
+  } catch(e) { console.warn('Could not load saved data', e); }
+}
+
+// ── Toast ──────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('save-toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Profile Photo ──────────────────────────
+function onPhotoClick() {
+  if (!editMode) return;
+  document.getElementById('photo-file-input').click();
+}
+
+function handlePhotoUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    setPhoto(e.target.result);
+    debouncedSave();
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function toggleUrlRow() {
+  const row = document.getElementById('photo-url-row');
+  row.classList.toggle('open');
+  if (row.classList.contains('open')) {
+    document.getElementById('photo-url-input').focus();
+  }
+}
+
+function applyPhotoUrl() {
+  const url = document.getElementById('photo-url-input').value.trim();
+  if (!url) return;
+  setPhoto(url);
+  document.getElementById('photo-url-row').classList.remove('open');
+  document.getElementById('photo-url-input').value = '';
+  debouncedSave();
+}
+
+function setPhoto(src) {
+  const img = document.getElementById('profile-photo');
+  const placeholder = document.getElementById('photo-placeholder');
+  const removeBtn = document.getElementById('photo-remove-btn');
+  img.src = src;
+  img.style.display = 'block';
+  placeholder.style.display = 'none';
+  removeBtn.classList.add('visible');
+}
+
+function removePhoto() {
+  const img = document.getElementById('profile-photo');
+  const placeholder = document.getElementById('photo-placeholder');
+  const removeBtn = document.getElementById('photo-remove-btn');
+  img.src = '';
+  img.style.display = 'none';
+  placeholder.style.display = 'flex';
+  removeBtn.classList.remove('visible');
+  debouncedSave();
+}
+
+// ── Project Links ──────────────────────────
+function toggleLinkInput(id) {
+  const row = document.getElementById('input-' + id);
+  const isOpen = row.classList.contains('open');
+  document.querySelectorAll('.link-input-row').forEach(r => r.classList.remove('open'));
+  if (!isOpen) {
+    row.classList.add('open');
+    const link = document.getElementById('link-' + id);
+    const cur = link.getAttribute('href');
+    if (cur && cur !== '#') row.querySelector('input').value = cur;
+    row.querySelector('input').focus();
+  }
+}
+function saveLink(id) {
+  const row = document.getElementById('input-' + id);
+  const url = row.querySelector('input').value.trim();
+  const link = document.getElementById('link-' + id);
+  if (url) { link.setAttribute('href', url); link.classList.remove('empty'); }
+  row.classList.remove('open');
+  saveToLocalStorage();
+}
+function handleLinkClick(el) {
+  if (editMode) return false;
+  const href = el.getAttribute('href');
+  return !(!href || href === '#');
+}
+
+// close link dropdowns on outside click
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.link-edit-wrap')) {
+    document.querySelectorAll('.link-input-row').forEach(r => r.classList.remove('open'));
+  }
+  if (!e.target.closest('.photo-url-row') && !e.target.classList.contains('photo-btn-url')) {
+    document.getElementById('photo-url-row').classList.remove('open');
+  }
+});
+
+// link input keyboard shortcuts
+document.querySelectorAll('.link-input-row input').forEach(input => {
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { const id = input.closest('.link-input-row').id.replace('input-', ''); saveLink(id); }
+    if (e.key === 'Escape') document.querySelectorAll('.link-input-row').forEach(r => r.classList.remove('open'));
+  });
+});
+
+// ── Download HTML ──────────────────────────
+function downloadPortfolio() {
+  // temporarily disable contenteditable for clean output
+  document.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('contenteditable', 'false'));
+  document.querySelectorAll('.link-input-row').forEach(r => r.classList.remove('open'));
+  document.getElementById('photo-url-row').classList.remove('open');
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gowtham_portfolio.html';
+  a.click();
+  // re-enable if still in edit mode
+  if (editMode) {
+    document.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('contenteditable', 'true'));
+  }
+  showToast('⬇ Downloaded!');
+}
+
+// ── On Load ────────────────────────────────
+window.addEventListener('load', () => {
+  loadFromLocalStorage();
+});
+</script>
+</body>
+</html>
